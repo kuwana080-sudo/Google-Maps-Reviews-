@@ -1,0 +1,100 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JAPAN DISCOVERY</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      background: #f4f6f8;
+      color: #263445;
+    }
+
+    header {
+      background: #102c46;
+      color: white;
+      padding: 30px 20px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    main {
+      max-width: 800px;
+      margin: 30px auto;
+      padding: 20px;
+    }
+
+    .search {
+      width: 100%;
+      padding: 16px;
+      box-sizing: border-box;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    h2 {
+      margin-top: 35px;
+    }
+
+    .categories {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .category {
+      background: white;
+      padding: 22px 10px;
+      text-align: center;
+      border-radius: 12px;
+      font-weight: bold;
+    }
+
+    .ranking {
+      background: white;
+      padding: 22px;
+      border-radius: 12px;
+      text-align: center;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>JAPAN DISCOVERY</h1>
+    <p>Discover places across Japan.</p>
+  </header>
+
+  <main>
+    <input class="search" type="search"
+      placeholder="施設名・地域・カテゴリーで検索">
+
+    <h2>カテゴリーから探す</h2>
+
+    <div class="categories">
+      <div class="category">🏬 商業施設</div>
+      <div class="category">🏯 観光地</div>
+      <div class="category">🍽️ 飲食店</div>
+      <div class="category">🌳 自然・公園</div>
+      <div class="category">🚄 交通施設</div>
+      <div class="category">🏛️ 文化・公共施設</div>
+    </div>
+
+    <h2>人気施設ランキング</h2>
+
+    <div class="ranking">
+      ランキングデータ準備中
+    </div>
+  </main>
+
+</body>
+</html>
