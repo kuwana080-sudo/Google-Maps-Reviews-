@@ -58,7 +58,7 @@ jobs:
               ) AS prefecture,
 
               COALESCE(
-                  NULLIF(taxonomy.primary, ''),
+                  NULLIF(categories.primary, ''),
                   '未分類'
               ) AS category,
 
