@@ -1,0 +1,138 @@
+
+name: Japan Facility Data Survey
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Prepare Python
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: pip install duckdb pandas
+
+      - name: Survey Japan facilities
+        run: |
+          mkdir -p reports
+
+          python - <<'PY'
+          import duckdb
+          import pandas as pd
+          import json
+
+          release = "2026-11-18.0"
+
+          path = (
+              "s3://overturemaps-us-west-2/release/"
+              + release
+              + "/theme=places/type=place/*"
+          )
+
+          print("Connecting to Overture Maps...")
+          con = duckdb.connect()
+
+          con.execute("INSTALL httpfs")
+          con.execute("LOAD httpfs")
+          con.execute("SET s3_region='us-west-2'")
+
+          print("Surveying facilities in Japan...")
+
+          query = f"""
+          SELECT
+              COALESCE(
+                  NULLIF(addresses[1].region, ''),
+                  '不明'
+              ) AS prefecture,
+
+              COALESCE(
+                  NULLIF(taxonomy.primary, ''),
+                  '未分類'
+              ) AS category,
+
+              COUNT(*) AS facility_count
+
+          FROM read_parquet(
+              '{path}',
+              hive_partitioning=1
+          )
+
+          WHERE addresses[1].country = 'JP'
+
+          GROUP BY prefecture, category
+
+          ORDER BY prefecture, facility_count DESC
+          """
+
+          df = con.execute(query).df()
+
+          df.to_csv(
+              "reports/japan_places_detail.csv",
+              index=False,
+              encoding="utf-8-sig"
+          )
+
+          prefectures = (
+              df.groupby("prefecture")["facility_count"]
+              .sum()
+              .sort_values(ascending=False)
+          )
+
+          categories = (
+              df.groupby("category")["facility_count"]
+              .sum()
+              .sort_values(ascending=False)
+          )
+
+          prefectures.to_csv(
+              "reports/by_prefecture.csv",
+              encoding="utf-8-sig"
+          )
+
+          categories.to_csv(
+              "reports/by_category.csv",
+              encoding="utf-8-sig"
+          )
+
+          summary = {
+              "release": release,
+              "japan_total": int(df["facility_count"].sum()),
+              "prefecture_count": int(
+                  (prefectures.index != "不明").sum()
+              ),
+              "category_count": len(categories)
+          }
+
+          with open(
+              "reports/summary.json",
+              "w",
+              encoding="utf-8"
+          ) as f:
+              json.dump(
+                  summary,
+                  f,
+                  ensure_ascii=False,
+                  indent=2
+              )
+
+          print("SURVEY COMPLETED")
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Save survey reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: japan-facility-survey
+          path: reports/
