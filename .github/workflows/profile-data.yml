@@ -33,4 +33,159 @@ jobs:
           import pandas as pd
           import json
 
+                    release = "2026-11-18.0"
+
+          path = (
+              "s3://overturemaps-us-west-2/release/"
+              + release
+              + "/theme=places/type=place/*"
+          )
+
+          print("Connecting to Overture Maps...")
+          con = duckdb.connect()
+          con.execute("INSTALL httpfs")
+          con.execute("LOAD httpfs")
+          con.execute("SET s3_region='us-west-2'")
+
+          print("Extracting individual facility records...")
+
+          detail_query = f"""
+          SELECT
+              id AS facility_id,
+              COALESCE(names.primary, '名称不明') AS facility_name,
+              addresses[1].region AS region_raw,
+              addresses[1].freeform AS address,
+              addresses[1].locality AS locality,
+              addresses[1].postcode AS postal_code,
+              COALESCE(taxonomy.primary, '未分類') AS category,
+              confidence
+          FROM read_parquet('{path}', hive_partitioning=1)
+          WHERE addresses[1].country = 'JP'
+          ORDER BY confidence DESC NULLS LAST
+          LIMIT 1000
+          """
+
+          detail_df = con.execute(detail_query).df()
+          detail_df.to_csv(
+              "reports/japan_places_detail_sample.csv",
+              index=False,
+              encoding="utf-8-sig"
+          )
+
+          print("Counting all facilities...")
+
+          aggregate_query = f"""
+          SELECT
+              COALESCE(NULLIF(addresses[1].region, ''), '不明') AS prefecture,
+              COALESCE(NULLIF(taxonomy.primary, ''), '未分類') AS category,
+              COUNT(*) AS facility_count
+          FROM read_parquet('{path}', hive_partitioning=1)
+          WHERE addresses[1].country = 'JP'
+          GROUP BY prefecture, category
+          ORDER BY prefecture, facility_count DESC
+          """
+
+          df = con.execute(aggregate_query).df()
+
+          prefecture_map = {
+              "JP-01": "北海道",
+              "JP-02": "青森県",
+              "JP-03": "岩手県",
+              "JP-04": "宮城県",
+              "JP-05": "秋田県",
+              "JP-06": "山形県",
+              "JP-07": "福島県",
+              "JP-08": "茨城県",
+              "JP-09": "栃木県",
+              "JP-10": "群馬県",
+              "JP-11": "埼玉県",
+              "JP-12": "千葉県",
+              "JP-13": "東京都",
+              "JP-14": "神奈川県",
+              "JP-15": "新潟県",
+              "JP-16": "富山県",
+              "JP-17": "石川県",
+              "JP-18": "福井県",
+              "JP-19": "山梨県",
+              "JP-20": "長野県",
+              "JP-21": "岐阜県",
+              "JP-22": "静岡県",
+              "JP-23": "愛知県",
+              "JP-24": "三重県",
+              "JP-25": "滋賀県",
+              "JP-26": "京都府",
+              "JP-27": "大阪府",
+              "JP-28": "兵庫県",
+              "JP-29": "奈良県",
+              "JP-30": "和歌山県",
+              "JP-31": "鳥取県",
+              "JP-32": "島根県",
+              "JP-33": "岡山県",
+              "JP-34": "広島県",
+              "JP-35": "山口県",
+              "JP-36": "徳島県",
+              "JP-37": "香川県",
+              "JP-38": "愛媛県",
+              "JP-39": "高知県",
+              "JP-40": "福岡県",
+              "JP-41": "佐賀県",
+              "JP-42": "長崎県",
+              "JP-43": "熊本県",
+              "JP-44": "大分県",
+              "JP-45": "宮崎県",
+              "JP-46": "鹿児島県",
+              "JP-47": "沖縄県"
+          }
+
+          df["prefecture"] = df["prefecture"].replace(prefecture_map)
+
+          df.to_csv(
+              "reports/prefecture_category_counts.csv",
+              index=False,
+              encoding="utf-8-sig"
+          )
+
+          prefectures = (
+              df.groupby("prefecture")["facility_count"]
+              .sum()
+              .sort_values(ascending=False)
+          )
+
+          categories = (
+              df.groupby("category")["facility_count"]
+              .sum()
+              .sort_values(ascending=False)
+          )
+
+          prefectures.to_csv(
+              "reports/by_prefecture.csv",
+              encoding="utf-8-sig"
+          )
+
+          categories.to_csv(
+              "reports/by_category.csv",
+              encoding="utf-8-sig"
+          )
+
+          summary = {
+              "release": release,
+              "japan_total": int(df["facility_count"].sum()),
+              "region_value_count": int(len(prefectures)),
+              "category_count": int(len(categories)),
+              "detail_sample_rows": int(len(detail_df))
+          }
+
+          with open("reports/summary.json", "w", encoding="utf-8") as f:
+              json.dump(summary, f, ensure_ascii=False, indent=2)
+
+          print("SURVEY COMPLETED")
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Save survey reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: japan-facility-survey
+          path: reports/
+
           
